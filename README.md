@@ -97,7 +97,8 @@ powershell -ExecutionPolicy Bypass -File dev/update.ps1
 ```
 
 It downloads the latest release, backs up the installed folder, replaces it and prints the reload step. It refuses to
-replace a junction (the development setup).
+replace a junction (the development setup). This repository is private: set `GITHUB_TOKEN` (or pass `-Token`) so the
+script can read the release, or download the zip by hand from the Releases page.
 
 ## Repository layout
 

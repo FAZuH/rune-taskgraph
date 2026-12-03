@@ -21,6 +21,9 @@
 .PARAMETER Force
   Replace even when the installed version looks current, or when the target is a junction.
 
+.PARAMETER Token
+  GitHub token for a private repository. Defaults to $env:GITHUB_TOKEN. Public releases need no token.
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File dev/update.ps1 -Check
 
@@ -31,13 +34,15 @@ param(
   [string]$PluginsDir = "$env:APPDATA\rune-opencode\plugins",
   [string]$Repo = "anak1n-twelf/rune-taskgraph",
   [switch]$Check,
-  [switch]$Force
+  [switch]$Force,
+  [string]$Token = $env:GITHUB_TOKEN
 )
 
 $ErrorActionPreference = "Stop"
 $id = "taskgraph"
 $target = Join-Path $PluginsDir $id
 $headers = @{ "User-Agent" = "rune-taskgraph-updater"; "Accept" = "application/vnd.github+json" }
+if ($Token) { $headers["Authorization"] = "Bearer $Token" }
 
 function Get-InstalledVersion {
   $manifest = Join-Path $target "plugin.toml"
@@ -74,7 +79,7 @@ $tmp = Join-Path $env:TEMP ("rune-$id-update-" + [guid]::NewGuid().ToString("N")
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $zip = Join-Path $tmp $asset.name
 Write-Host "Downloading $($release.tag_name) ..."
-Invoke-WebRequest -Uri $asset.browser_download_url -Headers @{ "User-Agent" = "rune-taskgraph-updater" } -OutFile $zip
+Invoke-WebRequest -Uri $asset.browser_download_url -Headers $headers -OutFile $zip
 Expand-Archive -Path $zip -DestinationPath $tmp -Force
 
 $staged = Join-Path $tmp $id
