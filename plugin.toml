@@ -1,0 +1,5 @@
+id = "taskgraph"
+name = "Task graph"
+version = "0.1.0"
+contract = "1.13"
+description = "Live subagent hierarchy of the session on screen, as a tree or a card graph."
