@@ -5,7 +5,7 @@
   .\check.ps1                       # every plugin folder under rune-plugins
   .\check.ps1 -Only opencode-taskgraph -Seconds 15
   .\check.ps1 -Keep                 # leave the window open (prints its pid)
-  .\check.ps1 -Exe D:\Opencode\opencode-rune-fork\opencode-desktop.exe -Only go-usage,sidechat,taskgraph
+  .\check.ps1 -Only go-usage,sidechat,taskgraph -Root $env:TEMP\my-check   # official Rune is the default -Exe
 #>
 param(
   [string[]]$Only,

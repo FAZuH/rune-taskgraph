@@ -28,8 +28,8 @@ Es una vista de solo lectura: nunca arranca, para ni edita una sesión.
 
 ## Instalar
 
-1. Copia `taskgraph/` en `%APPDATA%\rune-opencode\plugins\taskgraph` (Rune oficial), o pasa la carpeta padre con
-   `--plugin-dir` (fork / dev). Nunca las dos cosas a la vez.
+1. Copia `taskgraph/` en `%APPDATA%\rune-opencode\plugins\taskgraph`, o pasa la carpeta padre con `--plugin-dir`
+   para una prueba de desarrollo. Nunca las dos cosas a la vez.
 2. Reinicia Rune si el panel no aparece y actívalo en **Settings › Extensions › Plugins › Task graph**.
 3. Abre una sesión con subagentes. El panel vive en la región lateral; **Open task graph** en la paleta lo abre.
 
@@ -45,8 +45,7 @@ plugin; desactivarlo deja ese store intacto.
 | Rune dev-1391 y posteriores | `init.js` y los módulos `.js` | El runtime de plugins es JavaScript (Psychoscript, CommonJS) |
 | Rune 1.13 | `init.luau` y los módulos `.luau` | Contrato `1.13`; la misma UI, con un aviso de contrato |
 
-Windows es la plataforma soportada. Usa solo APIs oficiales del host: `Sessions`, `Models`, el Store y `ui.*`. No
-necesita el fork.
+Windows es la plataforma soportada. Usa solo APIs oficiales del host: `Sessions`, `Models`, el Store y `ui.*`.
 
 ## Comandos y ajustes
 

@@ -3,6 +3,7 @@
 
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
+const Model = require("./model");
 const FamilyModule = require("./family");
 const ViewModule = require("./view");
 
@@ -140,6 +141,40 @@ module.exports = plugin.defineWindow((ctx) => {
   // rejects the unknown key, so there the plugin draws its own frame.
   const chrome = canOpenSession;
 
+  // A child or side chat is not a session tab, so Layout.OpenSession (fork-only) was the only
+  // way to reach its transcript. Cross-plugin panels arrived with 1.15: open the side chat
+  // plugin's transcript panel for the node instead. It shows any session, read from the same
+  // messages API, and is the fallback the original plugin used for non-main nodes.
+  const contractMatch = /^(\d+)\.(\d+)/.exec(String(ctx.contract ?? ""));
+  const contractMajor = contractMatch ? Number(contractMatch[1]) : 0;
+  const contractMinor = contractMatch ? Number(contractMatch[2]) : 0;
+  const canOpenOtherPanels = contractMajor > 1 || (contractMajor === 1 && contractMinor >= 15);
+  /** Whether the side chat plugin is loaded, probed through its published command (no side effect). */
+  function sideChatAvailable() {
+    if (!canOpenOtherPanels) {
+      return false;
+    }
+    try {
+      const keybind = commands.Keybind("sidechat.new");
+      return typeof keybind === "string" && keybind !== "";
+    } catch (e) {
+      return false;
+    }
+  }
+  function openSide(id) {
+    const routed = sessions.Routed();
+    const sessionId = (routed && routed.id) || family.sessionId;
+    if (!sessionId) {
+      return false;
+    }
+    try {
+      layout.OpenPanel("sidechat:chat", { sessionId: sessionId, instance: id });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function openSessions() {
     const open = sessions.Open();
     return isTable(open) ? Object.values(open) : [];
@@ -168,24 +203,34 @@ module.exports = plugin.defineWindow((ctx) => {
 
   /**
    * A press on a card or a row shows its detail popover, as the original does. The popover's "Open transcript"
-   * button opens the session (`openMain`); the card itself never does.
+   * button opens the session (`openTranscript`); the card itself never does.
    */
   function openDetail(id, anchorKey) {
+    const node = Model.find(family.getTree(), id);
+    const side = node && node.role !== "main" && sideChatAvailable();
     popover.Open({
       id: "detail",
       anchorKey: anchorKey,
       side: "bottom",
       align: "start",
       gap: 6,
-      data: { id: id, unreachable: !reachable(id) },
+      data: { id: id, unreachable: !(side || reachable(id)) },
     });
     startClock();
   }
 
   /**
-   * Opens the session in its own tab (fork's Layout.OpenSession). Otherwise: switch to its tab when it is one of the
-   * first nine open tabs (the app's `tab.N` commands); beyond that a plugin cannot open it.
+   * Opens the transcript: a non-main node opens the side chat plugin's transcript panel, which can show any session.
+   * Otherwise the session's own tab (fork's Layout.OpenSession), or its tab among the first nine open ones.
    */
+  function openTranscript(id, role) {
+    popover.Close();
+    if (role !== "main" && sideChatAvailable() && openSide(id)) {
+      return;
+    }
+    openMain(id);
+  }
+
   function openMain(id) {
     popover.Close();
     const routed = sessions.Routed();
@@ -214,7 +259,7 @@ module.exports = plugin.defineWindow((ctx) => {
     prefs: prefs,
     uiChanged: uiChanged,
     openDetail: openDetail,
-    openMain: openMain,
+    openTranscript: openTranscript,
     openPrompt: openPrompt,
     panelId: PANEL_ID,
     chrome: chrome,

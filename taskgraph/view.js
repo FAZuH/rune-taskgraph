@@ -23,13 +23,24 @@ try {
 } catch (e) {
   hasCanvas = false;
 }
+// The official host has `ui.surface` (1.14): its pointer and wheel events drive a camera of the plugin's own, so the
+// graph pans by dragging the background or with the wheel, and zooms with Alt + wheel (the host keeps Ctrl + wheel).
+let hasSurface = false;
+try {
+  hasSurface = typeof ui.surface === "function";
+} catch (e) {
+  hasSurface = false;
+}
+const GRID = 16;
+// Alt + wheel: zoom factor per point of wheel delta.
+const WHEEL_ZOOM = 0.0015;
 
 const View = {};
 
 /**
  * Deps: { ctx, family, t(key, args?), prefs (StoreValue of { mode, fold, autofit, autoOpen, narrowNoAutoOpen }),
- *   uiChanged (ScriptSignal: panel-local state changed), openDetail(id, anchorKey), openMain(id), openPrompt(id),
- *   panelId, chrome }
+ *   uiChanged (ScriptSignal: panel-local state changed), openDetail(id, anchorKey), openTranscript(id, role),
+ *   openPrompt(id), panelId, chrome }
  */
 
 const STATE_COLOR = {
@@ -75,9 +86,15 @@ View.new = function (deps) {
   const toast = ctx.GetService("Toast");
 
   // Panel-local state (not persisted): zoom, user folds, opened fold groups, closed tree branches.
+  // bx, by: where the graph's origin sits in the viewport once the reader moved the camera (undefined: centred).
+  // shown: the camera as last drawn, so handlers and the zoom buttons start from what is on screen.
   const state = {
     k: undefined,
     touched: false,
+    bx: undefined,
+    by: undefined,
+    drag: undefined,
+    shown: { k: 1, bx: 0, by: 0, w: 0, h: 0 },
     rootId: undefined,
     folded: {},
     expanded: {},
@@ -378,6 +395,9 @@ View.new = function (deps) {
       state.rootId = rootId;
       state.touched = false;
       state.k = undefined;
+      state.bx = undefined;
+      state.by = undefined;
+      state.drag = undefined;
     }
     const fit = Graph.fitView(layout, { width: viewW, height: viewH });
     if (!state.touched && prefs().autofit !== false) {
@@ -436,6 +456,129 @@ View.new = function (deps) {
     );
   }
 
+  // ----------------------------------------------------------------------------------------------------------------
+  // The plugin's own camera (official host): screen = (bx, by) + k * world.
+
+  /** Freezes the camera where it is drawn, so autofit stops following once the reader moves it. */
+  function holdCamera() {
+    const shown = state.shown;
+    state.k = shown.k;
+    state.bx = shown.bx;
+    state.by = shown.by;
+    state.touched = true;
+  }
+
+  /** Zooms by `factor` keeping the world point under (px, py) in place. */
+  function zoomAt(factor, px, py) {
+    holdCamera();
+    const k = state.k;
+    const nextK = Math.min(Math.max(k * factor, ZOOM_MIN), ZOOM_MAX);
+    if (nextK === k) {
+      return;
+    }
+    const wx = (px - state.bx) / k;
+    const wy = (py - state.by) / k;
+    state.k = nextK;
+    state.bx = px - wx * nextK;
+    state.by = py - wy * nextK;
+    bump();
+  }
+
+  function onPointerDown(event) {
+    if (!isTable(event) || (event.button !== "left" && event.button !== "middle")) {
+      return;
+    }
+    holdCamera();
+    state.drag = { x: event.x, y: event.y, bx: state.bx, by: state.by };
+  }
+  function onPointerMove(event) {
+    const drag = state.drag;
+    if (!drag || !isTable(event)) {
+      return;
+    }
+    // A release outside the panel never reaches onPointerUp: no button down means the drag is over.
+    if (typeof event.buttons === "number" && (event.buttons & 5) === 0) {
+      state.drag = undefined;
+      return;
+    }
+    state.bx = drag.bx + (event.x - drag.x);
+    state.by = drag.by + (event.y - drag.y);
+    bump();
+  }
+  function onPointerUp() {
+    state.drag = undefined;
+  }
+  function onScroll(event) {
+    if (!isTable(event)) {
+      return;
+    }
+    const dx = Number(event.dx) || 0;
+    const dy = Number(event.dy) || 0;
+    // The host reports a wheel turned towards the reader (scroll down) as a negative dy: the content follows it up.
+    // The official host keeps Ctrl + wheel for itself; Alt + wheel zooms there.
+    if (event.ctrl || event.mod || event.alt) {
+      zoomAt(Math.exp(dy * WHEEL_ZOOM), Number(event.x) || state.shown.w / 2, Number(event.y) || state.shown.h / 2);
+      return;
+    }
+    holdCamera();
+    // Shift turns a mouse wheel's vertical turn into a horizontal pan.
+    if (event.shift && dx === 0) {
+      state.bx += dy;
+    } else {
+      state.bx += dx;
+      state.by += dy;
+    }
+    bump();
+  }
+
+  /** The graph under the plugin's camera: a surface behind the cards takes drags and the wheel. */
+  function surfaceBody(layout, props, viewW, viewH, k) {
+    const cw = layout.width * k;
+    const ch = layout.height * k;
+    let bx = state.bx;
+    let by = state.by;
+    if (!state.touched || bx === undefined || by === undefined) {
+      bx = (viewW - cw) / 2;
+      by = Math.max(12, (viewH - ch) / 2);
+    }
+    state.shown = { k: k, bx: bx, by: by, w: viewW, h: viewH };
+    const scheme = theme.IsDark() ? "d" : "l";
+    const children = [];
+    // The dot grid is one viewport (plus a cell) wide and slides by the pan modulo a cell, so it never re-rasterizes.
+    const gw = Math.ceil(viewW + 2 * GRID);
+    const gh = Math.ceil(viewH + 2 * GRID);
+    const grid = dotsBackdrop(gw, gh, `${gw}:${gh}:${scheme}:${theme.Current().id}`);
+    if (grid) {
+      const gx = (((bx % GRID) + GRID) % GRID) - GRID;
+      const gy = (((by % GRID) + GRID) % GRID) - GRID;
+      children.push(ui.image({ image: grid, pin: { left: gx, top: gy }, w: gw, h: gh, fit: "fill" }));
+    }
+    const image = edgesImage(layout, k, `${derivedKey}:${k}:${scheme}:${theme.Current().id}:n`, false);
+    if (image) {
+      children.push(ui.image({ image: image, pin: { left: bx, top: by }, w: cw, h: ch, fit: "fill" }));
+    }
+    children.push(
+      ui.surface({
+        key: "camera",
+        pin: { left: 0, top: 0 },
+        w: viewW,
+        h: viewH,
+        onPointerDown: onPointerDown,
+        onPointerMove: onPointerMove,
+        onPointerUp: onPointerUp,
+        onScroll: onScroll,
+      })
+    );
+    for (const card of layout.cards) {
+      if (card.kind === "fold") {
+        children.push(foldCard(card, k, bx, by));
+      } else {
+        children.push(agentCard(card, k, bx, by, props.sessionId));
+      }
+    }
+    return ui.box({ w: "full", grow: 1, minH: 0, clip: true, key: "canvas" }, children);
+  }
+
   /** Returns `[body, k]` (`k` is undefined under the host camera). */
   function graphBody(tree, props) {
     const viewW = props.width;
@@ -444,6 +587,10 @@ View.new = function (deps) {
     const layout = d.layout;
     if (USE_HOST_CAMERA && hasCanvas) {
       return [canvasBody(tree, props, layout, viewW, viewH), undefined];
+    }
+    if (hasSurface) {
+      const kk = zoomFor(layout, viewW, viewH, tree.id);
+      return [surfaceBody(layout, props, viewW, viewH, kk), kk];
     }
     const k = zoomFor(layout, viewW, viewH, tree.id);
     const cw = layout.width * k;
@@ -648,6 +795,11 @@ View.new = function (deps) {
     ];
     if (mode === "graph" && k !== undefined) {
       const zoom = (factor) => {
+        if (hasSurface && !hasCanvas) {
+          // Around the middle of the view, as the host camera's cluster does.
+          zoomAt(factor, state.shown.w / 2, state.shown.h / 2);
+          return;
+        }
         state.k = Math.min(Math.max(k * factor, ZOOM_MIN), ZOOM_MAX);
         state.touched = true;
         bump();
@@ -686,6 +838,8 @@ View.new = function (deps) {
           onPress: () => {
             state.touched = false;
             state.k = undefined;
+            state.bx = undefined;
+            state.by = undefined;
             bump();
           },
         })
@@ -815,11 +969,11 @@ View.new = function (deps) {
         icon: "outline-arrow-up-right",
         size: "small",
         variant: "contrast",
-        // On the official host a session that is neither routed nor open as a tab cannot be
-        // reached; the note above says so, so the button stays disabled instead of clicking dead.
+        // A child or side chat opens in the side chat plugin's transcript panel; a session that
+        // is neither routed nor open as a tab and has no panel says so above and stays disabled.
         disabled: data.unreachable === true,
         onPress: () => {
-          deps.openMain(node.id);
+          deps.openTranscript(node.id, node.role);
         },
       })
     );

@@ -29,8 +29,8 @@ It is a read-only view: it never starts, stops or edits a session.
 
 ## Install
 
-1. Copy `taskgraph/` into `%APPDATA%\rune-opencode\plugins\taskgraph` (official Rune), or pass the parent folder with
-   `--plugin-dir` (fork / dev). Never both at the same time.
+1. Copy `taskgraph/` into `%APPDATA%\rune-opencode\plugins\taskgraph`, or pass the parent folder with `--plugin-dir`
+   for a development check. Never both at the same time.
 2. Restart Rune if the panel does not appear, then **Settings › Extensions › Plugins › Task graph** and enable it.
 3. Open a session with subagents. The panel is in the side region; **Open task graph** in the palette opens it.
 
@@ -47,7 +47,7 @@ plugin store; disabling it leaves that store untouched.
 | Rune 1.13 | `init.luau` and the `.luau` modules | Contract `1.13`; the same UI, one warning about the newer contract |
 
 Windows is the supported platform. The plugin uses official host APIs only: `Sessions`, `Models`, the Store and
-`ui.*`. It does not need the fork.
+`ui.*`.
 
 ## Commands and settings
 

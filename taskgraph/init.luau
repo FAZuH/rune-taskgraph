@@ -3,6 +3,7 @@
 
 local plugin = require("@opencode/plugin")
 local ui = require("@opencode/ui")
+local Model = require("@self/model")
 local FamilyModule = require("@self/family")
 local ViewModule = require("@self/view")
 
@@ -134,6 +135,31 @@ return plugin.defineWindow(function(ctx)
 	-- rejects the unknown key, so there the plugin draws its own frame.
 	local chrome = canOpenSession
 
+	-- A child or side chat is not a session tab, so Layout:OpenSession (fork-only) was the only way to reach its
+	-- transcript. Cross-plugin panels arrived with 1.15: open the side chat plugin's transcript panel for the node
+	-- instead. It shows any session from the same messages API, the fallback the original plugin used.
+	local cmajor, cminor = string.match(ctx.contract, "^(%d+)%.(%d+)")
+	local contractMajor, contractMinor = tonumber(cmajor) or 0, tonumber(cminor) or 0
+	local canOpenOtherPanels = contractMajor > 1 or (contractMajor == 1 and contractMinor >= 15)
+	--- Whether the side chat plugin is loaded, probed through its published command (no side effect).
+	local function sideChatAvailable(): boolean
+		if not canOpenOtherPanels then
+			return false
+		end
+		local ok, keybind = pcall(commands.Keybind, commands, "sidechat.new")
+		return ok and type(keybind) == "string" and keybind ~= ""
+	end
+	local function openSide(id: string): boolean
+		local routed = sessions:Routed()
+		local sessionId: string? = if routed then routed.id else family.sessionId
+		if type(sessionId) ~= "string" or sessionId == "" then
+			return false
+		end
+		return pcall(function()
+			layout:OpenPanel("sidechat:chat", { sessionId = sessionId, instance = id })
+		end)
+	end
+
 	--- Whether `openMain` can actually reach `id` on this host: the routed session, the fork's
 	--- Layout:OpenSession, or (official 1.15) one of the first nine open tabs.
 	local function reachable(id: string): boolean
@@ -153,21 +179,31 @@ return plugin.defineWindow(function(ctx)
 	end
 
 	--- A press on a card or a row shows its detail popover, as the original does. The popover's "Open transcript"
-	--- button opens the session (`openMain`); the card itself never does.
+	--- button opens the session (`openTranscript`); the card itself never does.
 	local function openDetail(id: string, anchorKey: string)
+		local node = Model.find(family:getTree(), id)
+		local side = node ~= nil and node.role ~= "main" and sideChatAvailable()
 		popover:Open({
 			id = "detail",
 			anchorKey = anchorKey,
 			side = "bottom",
 			align = "start",
 			gap = 6,
-			data = { id = id, unreachable = not reachable(id) },
+			data = { id = id, unreachable = not (side or reachable(id)) },
 		})
 		startClock()
 	end
 
-	--- Opens the session in its own tab (contract 1.14). On a 1.13 host: switch to its tab when it is one of the first
-	--- nine open tabs (the app's `tab.N` commands); otherwise a plugin cannot open it.
+	--- Opens the transcript: a non-main node opens the side chat plugin's transcript panel, which can show any session.
+	--- Otherwise the session's own tab (fork's Layout:OpenSession), or its tab among the first nine open ones.
+	local function openTranscript(id: string, role: string)
+		popover:Close()
+		if role ~= "main" and sideChatAvailable() and openSide(id) then
+			return
+		end
+		openMain(id)
+	end
+
 	local function openMain(id: string)
 		popover:Close()
 		local routed = sessions:Routed()
@@ -194,7 +230,7 @@ return plugin.defineWindow(function(ctx)
 		prefs = prefs,
 		uiChanged = uiChanged,
 		openDetail = openDetail,
-		openMain = openMain,
+		openTranscript = openTranscript,
 		openPrompt = openPrompt,
 		panelId = PANEL_ID,
 		chrome = chrome,

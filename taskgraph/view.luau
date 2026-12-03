@@ -14,6 +14,20 @@ local ZOOM_MAX = 2
 local HEADER_H = 82
 local RASTER_MAX = 3000
 
+-- The official host has `ui.surface` (1.14): its pointer and wheel events drive a camera of the plugin's own, so the
+-- graph pans by dragging the background or with the wheel, and zooms with Alt + wheel (the host keeps Ctrl + wheel).
+local GRID = 16
+-- Alt + wheel: zoom factor per point of wheel delta.
+local WHEEL_ZOOM = 0.0015
+-- The camera never takes the graph out of the panel: at least this many points of it stay in view (as the TSX graph).
+local PAN_KEEP = 72
+
+--- Clamps the origin (bx, by) of a graph of size lw×lh at zoom k, shown in a vw×vh panel.
+local function clampCamera(bx: number, by: number, k: number, lw: number, lh: number, vw: number, vh: number): (number, number)
+	local w, h = lw * k, lh * k
+	return math.min(vw - PAN_KEEP, math.max(PAN_KEEP - w, bx)), math.min(vh - PAN_KEEP, math.max(PAN_KEEP - h, by))
+end
+
 local CARD_W = Graph.CARD_W
 
 local View = {}
@@ -25,7 +39,7 @@ export type Deps = {
 	prefs: any, -- StoreValue of { mode, fold, autofit, autoOpen, narrowNoAutoOpen }
 	uiChanged: any, -- ScriptSignal: panel-local state changed
 	openDetail: (id: string, anchorKey: string) -> (),
-	openMain: (id: string) -> (),
+	openTranscript: (id: string, role: string) -> (),
 	openPrompt: (id: string) -> (),
 	panelId: string,
 	chrome: boolean,
@@ -54,9 +68,15 @@ function View.new(deps: Deps)
 	local toast = ctx:GetService("Toast")
 
 	-- Panel-local state (not persisted): zoom, user folds, opened fold groups, closed tree branches.
+	-- bx, by: where the graph's origin sits in the viewport once the reader moved the camera (nil: centred).
+	-- shown: the camera as last drawn, so handlers and the zoom buttons start from what is on screen.
 	local state = {
 		k = nil :: number?,
 		touched = false,
+		bx = nil :: number?,
+		by = nil :: number?,
+		drag = nil :: { x: number, y: number, bx: number, by: number }?,
+		shown = { k = 1, bx = 0, by = 0, w = 0, h = 0, lw = nil :: number?, lh = nil :: number? },
 		rootId = nil :: string?,
 		folded = {} :: { [string]: boolean },
 		expanded = {} :: { [string]: boolean },
@@ -341,6 +361,9 @@ function View.new(deps: Deps)
 			state.rootId = rootId
 			state.touched = false
 			state.k = nil
+			state.bx = nil
+			state.by = nil
+			state.drag = nil
 		end
 		local fit = Graph.fitView(layout, { width = viewW, height = viewH })
 		if not state.touched and prefs().autofit ~= false then
@@ -393,12 +416,145 @@ function View.new(deps: Deps)
 		return body
 	end
 
+	------------------------------------------------------------------------------------------------------------------
+	-- The plugin's own camera (official host): screen = (bx, by) + k * world.
+
+	--- Freezes the camera where it is drawn, so autofit stops following once the reader moves it.
+	local function holdCamera()
+		local shown = state.shown
+		state.k = shown.k
+		state.bx = shown.bx
+		state.by = shown.by
+		state.touched = true
+	end
+
+	--- Keeps the origin (bx, by) at zoom k within the panel, using the size of the graph as last drawn.
+	local function keepInView(bx: number, by: number, k: number): (number, number)
+		local shown = state.shown
+		if shown.lw == nil or shown.lh == nil then
+			return bx, by
+		end
+		return clampCamera(bx, by, k, shown.lw, shown.lh, shown.w, shown.h)
+	end
+
+	--- Zooms by `factor` keeping the world point under (px, py) in place.
+	local function zoomAt(factor: number, px: number, py: number)
+		holdCamera()
+		local k = state.k :: number
+		local nextK = math.clamp(k * factor, ZOOM_MIN, ZOOM_MAX)
+		if nextK == k then
+			return
+		end
+		local wx = (px - (state.bx :: number)) / k
+		local wy = (py - (state.by :: number)) / k
+		state.k = nextK
+		state.bx, state.by = keepInView(px - wx * nextK, py - wy * nextK, nextK)
+		bump()
+	end
+
+	local function onPointerDown(event: any)
+		if type(event) ~= "table" or (event.button ~= "left" and event.button ~= "middle") then
+			return
+		end
+		holdCamera()
+		state.drag = { x = event.x, y = event.y, bx = state.bx :: number, by = state.by :: number }
+	end
+	local function onPointerMove(event: any)
+		local drag = state.drag
+		if drag == nil or type(event) ~= "table" then
+			return
+		end
+		-- A release outside the panel never reaches onPointerUp: no button down means the drag is over.
+		if type(event.buttons) == "number" and bit32.band(event.buttons, 5) == 0 then
+			state.drag = nil
+			return
+		end
+		state.bx, state.by = keepInView(drag.bx + (event.x - drag.x), drag.by + (event.y - drag.y), state.k :: number)
+		bump()
+	end
+	local function onPointerUp()
+		state.drag = nil
+	end
+	local function onScroll(event: any)
+		if type(event) ~= "table" then
+			return
+		end
+		local dx = tonumber(event.dx) or 0
+		local dy = tonumber(event.dy) or 0
+		-- The host reports a wheel turned towards the reader (scroll down) as a negative dy: the content follows it up.
+		-- The official host keeps Ctrl + wheel for itself; Alt + wheel zooms there.
+		if event.ctrl or event.mod or event.alt then
+			zoomAt(math.exp(dy * WHEEL_ZOOM), tonumber(event.x) or state.shown.w / 2, tonumber(event.y) or state.shown.h / 2)
+			return
+		end
+		holdCamera()
+		-- Shift turns a mouse wheel's vertical turn into a horizontal pan.
+		if event.shift and dx == 0 then
+			state.bx = (state.bx :: number) + dy
+		else
+			state.bx = (state.bx :: number) + dx
+			state.by = (state.by :: number) + dy
+		end
+		state.bx, state.by = keepInView(state.bx :: number, state.by :: number, state.k :: number)
+		bump()
+	end
+
+	--- The graph under the plugin's camera: a surface behind the cards takes drags and the wheel.
+	local function surfaceBody(view: any, layout: any, props: any, viewW: number, viewH: number, k: number): any
+		local cw, ch = layout.width * k, layout.height * k
+		local bx, by = state.bx, state.by
+		if not state.touched or bx == nil or by == nil then
+			bx = (viewW - cw) / 2
+			by = math.max(12, (viewH - ch) / 2)
+		end
+		-- Clamped on every draw, so a panel that shrinks (or a window resize) cannot leave the graph out of view.
+		local ox, oy = clampCamera(bx :: number, by :: number, k, layout.width, layout.height, viewW, viewH)
+		state.shown = { k = k, bx = ox, by = oy, w = viewW, h = viewH, lw = layout.width, lh = layout.height }
+		local scheme = theme:IsDark() and "d" or "l"
+		local children = {}
+		-- The dot grid is one viewport (plus a cell) wide and slides by the pan modulo a cell, so it never re-rasterizes.
+		local gw, gh = math.ceil(viewW + 2 * GRID), math.ceil(viewH + 2 * GRID)
+		local grid = dotsBackdrop(gw, gh, `{gw}:{gh}:{scheme}:{theme:Current().id}`)
+		if grid then
+			table.insert(children, ui.image({ image = grid, pin = { left = (ox % GRID) - GRID, top = (oy % GRID) - GRID }, w = gw, h = gh, fit = "fill" }))
+		end
+		local image = edgesImage(layout, k, `{derivedKey}:{k}:{scheme}:{theme:Current().id}:n`, false)
+		if image then
+			table.insert(children, ui.image({ image = image, pin = { left = ox, top = oy }, w = cw, h = ch, fit = "fill" }))
+		end
+		table.insert(
+			children,
+			ui.surface({
+				key = "camera",
+				pin = { left = 0, top = 0 },
+				w = viewW,
+				h = viewH,
+				onPointerDown = onPointerDown,
+				onPointerMove = onPointerMove,
+				onPointerUp = onPointerUp,
+				onScroll = onScroll,
+			})
+		)
+		for _, card in layout.cards do
+			if card.kind == "fold" then
+				table.insert(children, foldCard(view, card, k, ox, oy))
+			else
+				table.insert(children, agentCard(view, card, k, ox, oy, props.sessionId))
+			end
+		end
+		return ui.box({ w = "full", grow = 1, minH = 0, clip = true, key = "canvas" }, children)
+	end
+
 	local function graphBody(view: any, tree: any, props: any): any
 		local viewW, viewH = props.width, math.max(120, props.height - HEADER_H)
 		local d = derive(tree, props.sessionId, viewW)
 		local layout = d.layout
 		if USE_HOST_CAMERA and ui.canvas then
 			return canvasBody(view, tree, props, layout, viewW, viewH), nil
+		end
+		if ui.surface then
+			local kk = zoomFor(layout, viewW, viewH, tree.id)
+			return surfaceBody(view, layout, props, viewW, viewH, kk), kk
 		end
 		local k = zoomFor(layout, viewW, viewH, tree.id)
 		local cw, ch = layout.width * k, layout.height * k
@@ -593,6 +749,11 @@ function View.new(deps: Deps)
 		}
 		if mode == "graph" and k then
 			local function zoom(factor: number)
+				if ui.surface then
+					-- Around the middle of the view, as the host camera's cluster does.
+					zoomAt(factor, state.shown.w / 2, state.shown.h / 2)
+					return
+				end
 				state.k = math.clamp(k * factor, ZOOM_MIN, ZOOM_MAX)
 				state.touched = true
 				bump()
@@ -634,6 +795,8 @@ function View.new(deps: Deps)
 					onPress = view:Handler(function()
 						state.touched = false
 						state.k = nil
+						state.bx = nil
+						state.by = nil
 						bump()
 					end),
 				})
@@ -765,11 +928,11 @@ function View.new(deps: Deps)
 				icon = "outline-arrow-up-right",
 				size = "small",
 				variant = "contrast",
-				-- On the official host a session that is neither routed nor open as a tab cannot be
-				-- reached; the note above says so, so the button stays disabled instead of clicking dead.
+				-- A child or side chat opens in the side chat plugin's transcript panel; a session that
+				-- is neither routed nor open as a tab and has no panel says so above and stays disabled.
 				disabled = data.unreachable == true,
 				onPress = view:Handler(function()
-					deps.openMain(node.id)
+					deps.openTranscript(node.id, node.role)
 				end),
 			})
 		)

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 - 2026-12-03
+
+- **Open a child or a side chat in the Side chat panel.** With the Side chat plugin loaded, a node opens its session
+  in the Side chat panel (cross-plugin panels, contract 1.15). Below 1.15 the button stays disabled with a note.
+- **A camera of its own.** Drag the background or turn the wheel to pan, Shift + wheel pans sideways, Alt + wheel
+  zooms around the pointer (the host keeps Ctrl + wheel). Zoom buttons zoom around the centre and Fit recentres.
+- **The graph stays in the panel.** In the Luau tree, panning, zooming or resizing keeps at least 72 points of the
+  graph in view. The JavaScript tree does not clamp yet.
+- Targets official OpenCode Rune only; the README no longer mentions a fork.
+
 ## 0.1.0 - 2026-12-03
 
 First public release.

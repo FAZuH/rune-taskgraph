@@ -54,8 +54,8 @@ by itself, and it can open **Tasks** when a subagent starts if you want to watch
 
 1. Copy `taskgraph/` into your Rune plugins folder, **or** start Rune with `--plugin-dir` pointing at the folder that
    contains it. Never both.
-   - Official Rune: `%APPDATA%\rune-opencode\plugins\taskgraph`.
-   - Fork / dev: the folder you passed to `--plugin-dir`.
+   - Plugins folder: `%APPDATA%\rune-opencode\plugins\taskgraph`.
+   - Or the folder you passed to `--plugin-dir`.
 2. Restart Rune and open **Settings › Extensions › Plugins** to enable **Task graph**.
 3. Open a session with subagents and run **Open task graph** from the palette (`Ctrl+Alt+Shift+T`), or let it open
    itself with **Open Tasks when a subagent starts**.
