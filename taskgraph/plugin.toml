@@ -1,3 +1,4 @@
+#:schema ../plugin.schema.json
 id = "taskgraph"
 name = "Task graph"
 version = "0.1.0"
