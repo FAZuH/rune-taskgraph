@@ -26,6 +26,8 @@ tool calls the OpenCode server already has, so what you see is what happened.
 
 ## Feature tour
 
+<img src="taskgraph/docs/images/panel.png" alt="The Tasks panel, with the graph of one session" width="470" align="right">
+
 ### The hierarchy, live
 
 The panel lists the main session and every subagent under it, with the model that ran each one, the task it was given

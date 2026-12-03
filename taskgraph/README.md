@@ -14,6 +14,8 @@ The live subagent hierarchy of the session on screen, as a tree or a card graph.
 
 ## What it does
 
+![The Tasks panel](docs/images/panel.png)
+
 A session that spawns subagents is a tree the transcript does not show. The plugin reads the routed session from the
 OpenCode server and draws that tree in a **Tasks** panel:
 
