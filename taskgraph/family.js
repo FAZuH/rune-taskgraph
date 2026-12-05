@@ -37,6 +37,7 @@ FamilyModule.new = function (ctx, options) {
   const server = ctx.GetService("Server");
   const sessions = ctx.GetService("Sessions");
   const layout = ctx.GetService("Layout");
+  const models = ctx.GetService("Models");
   const T = options.t;
 
   const self = {
@@ -543,6 +544,27 @@ FamilyModule.new = function (ctx, options) {
     });
   };
 
+  /** The catalog's display name for a session's model, falling back to its id before the catalog settles. */
+  function modelName(info) {
+    const ref = isTable(info) ? info.model : undefined;
+    if (!isTable(ref) || typeof ref.id !== "string" || ref.id === "") {
+      return "";
+    }
+    let name = "";
+    try {
+      const found = typeof ref.providerID === "string" ? models.Get(ref.providerID, ref.id) : undefined;
+      if (isTable(found) && typeof found.modelName === "string" && found.modelName !== "") {
+        name = found.modelName;
+      }
+    } catch (e) {
+      // The catalog can be empty while providers load; the id still names the model.
+    }
+    return name !== "" ? name : ref.id;
+  }
+  if (models && models.Changed && typeof models.Changed.Connect === "function") {
+    models.Changed.Connect(() => fire());
+  }
+
   /** The task tree, rebuilt only when the family data changed. Pure: safe in a render. */
   self.getTree = function () {
     const version = self.changed.Version();
@@ -559,9 +581,11 @@ FamilyModule.new = function (ctx, options) {
     const list = [];
     const summaries = {};
     const details = {};
+    const modelNames = {};
     for (const [id, info] of Object.entries(self.infos)) {
       list.push(info);
       summaries[id] = self.prompts[id];
+      modelNames[id] = modelName(info);
       const cached = self.details[id];
       if (cached) {
         details[id] = cached.detail;
@@ -572,6 +596,7 @@ FamilyModule.new = function (ctx, options) {
       sessions: list,
       summaries: summaries,
       running: self.running,
+      models: modelNames,
       sideChats: self.sideChats,
       details: details,
       words: {

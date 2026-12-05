@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The model on every node.** Tree rows, graph cards and the node detail popover show the model's name from Rune's
+  model catalog, with its id as a fallback while the catalog loads.
+
 ## 0.2.0 - 2026-12-03
 
 - **Open a child or a side chat in the Side chat panel.** With the Side chat plugin loaded, a node opens its session

@@ -19,7 +19,7 @@ The live subagent hierarchy of the session on screen, as a tree or a card graph.
 A session that spawns subagents is a tree the transcript does not show. The plugin reads the routed session from the
 OpenCode server and draws that tree in a **Tasks** panel:
 
-- **Nodes.** The main session and every subagent under it, with the agent, the model, the task and the elapsed time.
+- **Nodes.** The main session and every subagent under it, with the agent, the model name, the task and the elapsed time.
 - **States.** Running, waiting on a tool, done and failed, taken from the session's own messages and parts.
 - **Two views.** Tree for the shape of the work, cards for the content of each task.
 - **Follow.** New tasks can be brought into view, completed branches can fold, and the panel can open itself when a
@@ -69,8 +69,9 @@ Settings:
 ## How it reads a session
 
 The plugin asks the OpenCode server for the routed session and its children, then groups messages and parts per
-session. A child is a session whose parent is another session's id; an agent and a model come from the message that
-spawned it. States come from the last message and its parts:
+session. A child is a session whose parent is another session's id; an agent comes from the message that
+spawned it. The model name comes from the session's own model reference, resolved through Rune's model catalog;
+a model missing from the catalog shows its id. States come from the last message and its parts:
 
 - a unfinished part, or a running tool, is **waiting**;
 - a turn that is still producing messages is **running**;

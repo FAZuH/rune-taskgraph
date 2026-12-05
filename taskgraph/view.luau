@@ -223,7 +223,19 @@ function View.new(deps: Deps)
 		local fs = function(n: number): number
 			return math.max(6, n * k)
 		end
-		local badges = { ui.text("{1}", { size = fs(10), weight = "medium", color = "text-weak", truncate = true }, kindLabel(node)) }
+		-- The root is the main session; subagents need no role mark at all, so only main and side chat get one.
+		local badges = {}
+		if node.role == "main" then
+			table.insert(badges, ui.icon("speech-bubble", { size = fs(11), color = "icon-weak", label = kindLabel(node), help = kindLabel(node) }))
+		elseif node.role == "side" then
+			table.insert(badges, ui.icon("fork", { size = fs(11), color = "icon-weak", label = kindLabel(node), help = kindLabel(node) }))
+		end
+		if node.model ~= "" then
+			table.insert(
+				badges,
+				ui.text("{1}", { size = fs(9.5), color = "text-weaker", truncate = true, help = node.model }, node.model)
+			)
+		end
 		if node.role == "subagent" then
 			table.insert(
 				badges,
@@ -290,7 +302,7 @@ function View.new(deps: Deps)
 			h = "full",
 			fill = if isCurrent then "surface-selected" else "surface-1",
 			hover = "surface-hover",
-			border = if isCurrent then "accent" elseif cardState == "error" then "status-danger" else "border-weak",
+			border = if isCurrent or node.role == "main" then "accent" elseif cardState == "error" then "status-danger" else "border-weak",
 			radius = 8 * k,
 			shadow = if isCurrent then "raised" else nil,
 			opacity = if settled and not isCurrent then 0.86 else 1,
@@ -604,7 +616,7 @@ function View.new(deps: Deps)
 			return "row:" .. row.node.id
 		end, function(row)
 			local n = row.node
-			return `{n.status}|{n.title}|{n.activity}|{row.depth}|{state.closed[n.id] and 1 or 0}|{n.id == current and 1 or 0}|{#n.children}|{n.prompt ~= "" and 1 or 0}|{i18n:Locale().id}`
+			return `{n.status}|{n.title}|{n.model}|{n.activity}|{row.depth}|{state.closed[n.id] and 1 or 0}|{n.id == current and 1 or 0}|{#n.children}|{n.prompt ~= "" and 1 or 0}|{i18n:Locale().id}`
 		end, function(row)
 			local node = row.node
 			local cardState = Graph.stateOf(node.status)
@@ -619,6 +631,11 @@ function View.new(deps: Deps)
 					ui.text("{1}", META, if node.activity ~= "" then node.activity else stateWord(cardState)),
 				}),
 			}
+			if node.model ~= "" then
+				table.insert(cells, 3, ui.box({ shrink = true, minW = 0, maxW = 120, clip = true }, {
+					ui.text("{1}", { size = 11, color = "text-weaker", truncate = true, help = node.model }, node.model),
+				}))
+			end
 			if node.prompt ~= "" then
 				table.insert(
 					cells,
@@ -902,6 +919,9 @@ function View.new(deps: Deps)
 		table.insert(rows, gridRow(T("detail.mode"), if node.role == "subagent" then T("mode.continuable") else kindLabel(node)))
 		if node.role ~= "main" then
 			table.insert(rows, gridRow(T("detail.agent"), node.agent))
+		end
+		if node.model ~= "" then
+			table.insert(rows, gridRow(T("detail.model"), node.model))
 		end
 		local tokens = node.tokens
 		if tokens then

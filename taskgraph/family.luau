@@ -37,6 +37,7 @@ function FamilyModule.new(ctx: any, options: { panelId: string, t: (key: string,
 	local server = ctx:GetService("Server")
 	local sessions = ctx:GetService("Sessions")
 	local layout = ctx:GetService("Layout")
+	local models = ctx:GetService("Models")
 	local T = options.t
 
 	local self = {
@@ -520,6 +521,31 @@ function FamilyModule.new(ctx: any, options: { panelId: string, t: (key: string,
 		end)
 	end
 
+	--- The catalog's display name for a session's model, falling back to its id before the catalog settles.
+	local function modelName(info: any): string
+		local ref = if type(info) == "table" then info.model else nil
+		if type(ref) ~= "table" or type(ref.id) ~= "string" or ref.id == "" then
+			return ""
+		end
+		local id, providerID = ref.id, ref.providerID
+		local name = ""
+		if type(providerID) == "string" then
+			local ok, found = pcall(function()
+				return models:Get(providerID, id)
+			end)
+			if ok and type(found) == "table" and type(found.modelName) == "string" and found.modelName ~= "" then
+				name = found.modelName
+			end
+		end
+		return if name ~= "" then name else id
+	end
+
+	if models and models.Changed then
+		models.Changed:Connect(function()
+			fire()
+		end)
+	end
+
 	--- The task tree, rebuilt only when the family data changed. Pure: safe in a render.
 	function self.getTree(_: any): Model.TaskNode?
 		local version = self.changed:Version()
@@ -533,10 +559,11 @@ function FamilyModule.new(ctx: any, options: { panelId: string, t: (key: string,
 			self.stats = nil
 			return nil
 		end
-		local list, summaries, details = {}, {}, {}
+		local list, summaries, details, modelNames = {}, {}, {}, {}
 		for id, info in self.infos do
 			table.insert(list, info)
 			summaries[id] = self.prompts[id]
+			modelNames[id] = modelName(info)
 			local cached = self.details[id]
 			if cached then
 				details[id] = cached.detail
@@ -547,6 +574,7 @@ function FamilyModule.new(ctx: any, options: { panelId: string, t: (key: string,
 			sessions = list,
 			summaries = summaries,
 			running = self.running,
+			models = modelNames,
 			sideChats = self.sideChats,
 			details = details,
 			words = {

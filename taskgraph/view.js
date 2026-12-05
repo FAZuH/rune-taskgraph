@@ -251,7 +251,18 @@ View.new = function (deps) {
     const settled = cardState !== "running" && cardState !== "idle";
     const key = "card:" + node.id;
     const fs = (n) => Math.max(6, n * k);
-    const badges = [ui.text("{1}", { size: fs(10), weight: "medium", color: "text-weak", truncate: true }, kindLabel(node))];
+    // The root is the main session; subagents need no role mark at all, so only main and side chat get one.
+    const badges = [];
+    if (node.role === "main") {
+      badges.push(ui.icon("speech-bubble", { size: fs(11), color: "icon-weak", label: kindLabel(node), help: kindLabel(node) }));
+    } else if (node.role === "side") {
+      badges.push(ui.icon("fork", { size: fs(11), color: "icon-weak", label: kindLabel(node), help: kindLabel(node) }));
+    }
+    if (node.model !== "") {
+      badges.push(
+        ui.text("{1}", { size: fs(9.5), color: "text-weaker", truncate: true, help: node.model }, node.model)
+      );
+    }
     if (node.role === "subagent") {
       badges.push(
         ui.box({ px: 5 * k, radius: 4 * k, fill: "surface-2" }, [
@@ -320,7 +331,7 @@ View.new = function (deps) {
           h: "full",
           fill: isCurrent ? "surface-selected" : "surface-1",
           hover: "surface-hover",
-          border: isCurrent ? "accent" : cardState === "error" ? "status-danger" : "border-weak",
+          border: isCurrent || node.role === "main" ? "accent" : cardState === "error" ? "status-danger" : "border-weak",
           radius: 8 * k,
           shadow: isCurrent ? "raised" : undefined,
           opacity: settled && !isCurrent ? 0.86 : 1,
@@ -641,7 +652,7 @@ View.new = function (deps) {
       (row) => "row:" + row.node.id,
       (row) => {
         const n = row.node;
-        return `${n.status}|${n.title}|${n.activity}|${row.depth}|${state.closed[n.id] ? 1 : 0}|${n.id === current ? 1 : 0}|${n.children.length}|${n.prompt !== "" ? 1 : 0}|${i18n.Locale().id}`;
+        return `${n.status}|${n.title}|${n.model}|${n.activity}|${row.depth}|${state.closed[n.id] ? 1 : 0}|${n.id === current ? 1 : 0}|${n.children.length}|${n.prompt !== "" ? 1 : 0}|${i18n.Locale().id}`;
       },
       (row) => {
         const node = row.node;
@@ -657,6 +668,15 @@ View.new = function (deps) {
             ui.text("{1}", META, node.activity !== "" ? node.activity : stateWord(cardState)),
           ]),
         ];
+        if (node.model !== "") {
+          cells.splice(
+            2,
+            0,
+            ui.box({ shrink: true, minW: 0, maxW: 120, clip: true }, [
+              ui.text("{1}", { size: 11, color: "text-weaker", truncate: true, help: node.model }, node.model),
+            ])
+          );
+        }
         if (node.prompt !== "") {
           cells.push(
             ui.box(
@@ -944,6 +964,9 @@ View.new = function (deps) {
     rows.push(gridRow(T("detail.mode"), node.role === "subagent" ? T("mode.continuable") : kindLabel(node)));
     if (node.role !== "main") {
       rows.push(gridRow(T("detail.agent"), node.agent));
+    }
+    if (node.model !== "") {
+      rows.push(gridRow(T("detail.model"), node.model));
     }
     const tokens = node.tokens;
     if (tokens) {

@@ -58,6 +58,7 @@
   "detail.state": "Estado",
   "detail.mode": "Modo",
   "detail.agent": "Agente",
+  "detail.model": "Modelo",
   "detail.tokens": "Tokens",
   "detail.duration": "Duración",
   "detail.copy": "Copiar ID de sesión",

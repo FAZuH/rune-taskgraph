@@ -5,7 +5,7 @@ const Text = require("./text");
 
 /**
  * TaskNode: { id, role: "main"|"subagent"|"side", preview, activity, tokens?, startedAt, endedAt?, parentID?, title,
- *   summary, prompt, agent, status: "running"|"succeeded"|"failed"|"interrupted"|"idle", createdAt, children }
+ *   summary, prompt, agent, model, status: "running"|"succeeded"|"failed"|"interrupted"|"idle", createdAt, children }
  * TaskStats: { sessions, completed, running, failed, interrupted }
  */
 
@@ -90,7 +90,7 @@ function created(info) {
 }
 
 /**
- * input: { root, sessions, summaries, running, agents?, sideChats?, details?,
+ * input: { root, sessions, summaries, running, agents?, models?, sideChats?, details?,
  *   words?: { main, subagent, side, untitled, noPrompt, mainSession } }
  */
 Model.buildTaskTree = function buildTaskTree(input) {
@@ -104,6 +104,7 @@ Model.buildTaskTree = function buildTaskTree(input) {
     mainSession: "Main session",
   };
   const agents = input.agents ?? {};
+  const models = input.models ?? {};
   const sideChats = input.sideChats ?? {};
   const details = input.details ?? {};
 
@@ -198,6 +199,7 @@ Model.buildTaskTree = function buildTaskTree(input) {
       summary: summary,
       prompt: prompt,
       agent: agent,
+      model: models[info.id] ?? "",
       status: Model.statusFor(info, live),
       createdAt: created(info),
       children: children,

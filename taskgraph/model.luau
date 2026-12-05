@@ -26,6 +26,7 @@ export type TaskNode = {
 	summary: string,
 	prompt: string,
 	agent: string,
+	model: string,
 	status: TaskStatus,
 	createdAt: number,
 	children: { TaskNode },
@@ -114,6 +115,7 @@ export type TreeInput = {
 	summaries: { [string]: string },
 	running: { [string]: boolean },
 	agents: { [string]: string }?,
+	models: { [string]: string }?,
 	sideChats: { [string]: boolean }?,
 	details: { [string]: NodeDetail }?,
 	words: { main: string, subagent: string, side: string, untitled: string, noPrompt: string, mainSession: string }?,
@@ -131,6 +133,7 @@ function Model.buildTaskTree(input: TreeInput): TaskNode
 			mainSession = "Main session",
 		}
 	local agents = input.agents or {}
+	local models = input.models or {}
 	local sideChats = input.sideChats or {}
 	local details = input.details or {}
 
@@ -206,6 +209,7 @@ function Model.buildTaskTree(input: TreeInput): TaskNode
 			summary = if prompt ~= "" then Model.cleanPrompt(prompt) elseif isRoot then words.mainSession else words.noPrompt,
 			prompt = prompt,
 			agent = agent,
+			model = models[info.id] or "",
 			status = Model.statusFor(info, live),
 			createdAt = created(info),
 			children = children,

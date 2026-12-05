@@ -17,7 +17,7 @@ La jerarquía de subagentes de la sesión en pantalla, en vivo, como árbol o co
 Una sesión que lanza subagentes es un árbol que el transcript no muestra. El plugin lee la sesión enrutada del servidor
 de OpenCode y dibuja ese árbol en un panel **Tasks**:
 
-- **Nodos.** La sesión principal y cada subagente debajo, con el agente, el modelo, la tarea y el tiempo.
+- **Nodos.** La sesión principal y cada subagente debajo, con el agente, el nombre del modelo, la tarea y el tiempo.
 - **Estados.** En marcha, esperando una herramienta, terminado y fallido, tomados de los mensajes y partes de la propia
   sesión.
 - **Dos vistas.** Árbol para la forma del trabajo, tarjetas para el contenido de cada tarea.
@@ -67,8 +67,9 @@ Ajustes:
 ## Cómo lee una sesión
 
 El plugin pide al servidor de OpenCode la sesión enrutada y sus hijas, y agrupa mensajes y partes por sesión. Un hijo
-es una sesión cuyo padre es el id de otra; el agente y el modelo salen del mensaje que lo lanzó. Los estados salen del
-último mensaje y sus partes: una parte sin terminar o una herramienta en marcha es **esperando**, un turno que sigue
+es una sesión cuyo padre es el id de otra; el agente sale del mensaje que lo lanzó. El nombre del modelo sale de la
+referencia de modelo de la sesión, resuelta con el catálogo de modelos de Rune; si el catálogo no lo lista, se muestra
+su id. Los estados salen del último mensaje y sus partes: una parte sin terminar o una herramienta en marcha es **esperando**, un turno que sigue
 produciendo mensajes es **en marcha**, un mensaje final del asistente es **terminado** y una parte de error o una
 sesión marcada como fallida es **fallido**. Nada se deduce del nombre ni del texto de una tarea.
 
