@@ -258,9 +258,9 @@ View.new = function (deps) {
     } else if (node.role === "side") {
       badges.push(ui.icon("fork", { size: fs(11), color: "icon-weak", label: kindLabel(node), help: kindLabel(node) }));
     }
-    if (node.model !== "") {
+    if (node.agent !== "") {
       badges.push(
-        ui.text("{1}", { size: fs(9.5), color: "text-weaker", truncate: true, help: node.model }, node.model)
+        ui.text("{1}", { size: fs(9.5), color: "text-weak", truncate: true, help: node.agent }, node.agent)
       );
     }
     if (node.role === "subagent") {
@@ -271,11 +271,18 @@ View.new = function (deps) {
       );
     }
     const top = [
-      ui.row({ w: "full", h: 16 * k, gap: 5 * k, align: "center", clip: true }, badges),
       ui.box({ w: "full", maxH: 36 * k, clip: true }, [
         ui.text("{1}", { size: fs(12), weight: "semibold", lineHeight: 18 * k, color: "text-strong", wrap: true, w: "full" }, node.title),
       ]),
     ];
+    if (node.model !== "") {
+      top.push(
+        ui.row({ w: "full", h: 16 * k, gap: 5 * k, align: "center", clip: true }, [
+          ui.text("{1}", { size: fs(9.5), color: "text-weaker", truncate: true, help: node.model }, node.model),
+        ])
+      );
+    }
+    top.push(ui.row({ w: "full", h: 16 * k, gap: 5 * k, align: "center", clip: true }, badges));
     if (card.lines > 0) {
       top.push(
         ui.box(

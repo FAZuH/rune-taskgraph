@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Title first, then model and agent on their own lines.** Graph cards lead with the task title, then
+  the model, then the agent that ran the node (`Build`, `Plan`, `General`, ...), read from the session
+  instead of a fixed "Main agent" and never sharing a line that cuts them off.
 - **The model on every node.** Tree rows, graph cards and the node detail popover show the model's name from Rune's
   model catalog, with its id as a fallback while the catalog loads.
 

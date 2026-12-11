@@ -20,6 +20,11 @@ function asciiLower(s) {
   return s.replace(/[A-Z]/g, (c) => c.toLowerCase());
 }
 
+// The app shows an agent id capitalized: "build" reads "Build".
+function capitalize(s) {
+  return s === "" ? s : s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 Model.cleanPrompt = function cleanPrompt(value, limit) {
   if (typeof value !== "string" || value === "") {
     return "";
@@ -170,13 +175,17 @@ Model.buildTaskTree = function buildTaskTree(input) {
     const detail = details[info.id];
     const side = sideChats[info.id] === true;
     const time = isTable(info.time) ? info.time : {};
+    // The agent's name: the catalog's label, else its id as the app writes it.
+    const agentID = typeof info.agent === "string" ? info.agent : "";
     let agent;
-    if (isRoot) {
+    if (agentID !== "") {
+      agent = agents[agentID] ?? capitalize(agentID);
+    } else if (isRoot) {
       agent = words.main;
     } else if (side) {
       agent = words.side;
     } else {
-      agent = agents[info.agent ?? ""] ?? info.agent ?? words.subagent;
+      agent = words.subagent;
     }
     let summary;
     if (prompt !== "") {

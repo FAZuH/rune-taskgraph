@@ -10,8 +10,8 @@ Graph.GAP_X = 28;
 Graph.GAP_Y = 53;
 Graph.PAD = 16;
 Graph.FIT_MIN = 0.78;
-/** border 2 + top padding 6 + badge row 16 + two title lines 36 + bottom padding 5 + bar 26 */
-Graph.CARD_BASE = 91;
+/** border 2 + top padding 6 + two title lines 36 + model row 16 + agent row 16 + bottom padding 5 + bar 26 */
+Graph.CARD_BASE = 107;
 Graph.FOLD_H = 73;
 const TEXT_LINE = 13;
 Graph.TEXT_LINE = TEXT_LINE;
