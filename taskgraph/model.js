@@ -75,6 +75,12 @@ function shortTitle(value, limit) {
   return text;
 }
 
+/** A reviewer fork of the Evolve plugin (`metadata.evolve.reviewer`): a hidden fork, not a subagent. */
+Model.isEvolveReviewer = function isEvolveReviewer(info) {
+  const meta = isTable(info) ? info.metadata : undefined;
+  return isTable(meta) && isTable(meta.evolve) && meta.evolve.reviewer === true;
+};
+
 /** A side chat from the Side chat plugin: a private fork naming its parent in `metadata.sidechat.parent`. */
 Model.sideChatOf = function sideChatOf(info) {
   const meta = info.metadata;

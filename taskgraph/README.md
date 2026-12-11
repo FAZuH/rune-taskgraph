@@ -19,7 +19,7 @@ The live subagent hierarchy of the session on screen, as a tree or a card graph.
 A session that spawns subagents is a tree the transcript does not show. The plugin reads the routed session from the
 OpenCode server and draws that tree in a **Tasks** panel:
 
-- **Nodes.** The main session and every subagent under it, with the agent, the model, the task and the elapsed time.
+- **Nodes.** The main session and every subagent under it, with the agent, the model, the task, token usage and elapsed time.
 - **States.** Running, waiting on a tool, done and failed, taken from the session's own messages and parts.
 - **Two views.** Tree for the shape of the work, cards for the content of each task.
 - **Follow.** New tasks can be brought into view, completed branches can fold, and the panel can open itself when a
@@ -44,7 +44,7 @@ plugin store; disabling it leaves that store untouched.
 | Build | What loads | Notes |
 | --- | --- | --- |
 | Rune dev-1391 and later | `init.js` and the `.js` modules | The plugin runtime is JavaScript (Psychoscript, CommonJS) |
-| Rune 1.13 | `init.luau` and the `.luau` modules | Contract `1.13`; the same UI, one warning about the newer contract |
+| Rune 1.13 (Luau) | retired 2026-12-08 | the `.luau` tree was removed; only `init.js` ships |
 
 Windows is the supported platform. The plugin uses official host APIs only: `Sessions`, `Models`, the Store and
 `ui.*`.
@@ -83,14 +83,14 @@ Nothing is inferred from the name of a task or from its text.
 
 | File | Role |
 | --- | --- |
-| `init.js` / `init.luau` | Window half: panel, page, commands, settings, popover |
-| `family.js` / `family.luau` | Reads the session tree and its messages |
-| `hierarchy.js` / `hierarchy.luau` | Nodes, order and fold state |
-| `graph.js` / `graph.luau` | Layout for the card graph |
-| `view.js` / `view.luau` | The two renderings |
-| `activity.js` / `activity.luau` | Activity and timing per node |
-| `model.js` / `model.luau` | Records and normalisation |
-| `text.js` / `text.luau` | Text helpers (titles, previews, byte cuts) |
+| `init.js` | Window half: panel, page, commands, settings, popover |
+| `family.js` | Reads the session tree and its messages |
+| `hierarchy.js` | Nodes, order and fold state |
+| `graph.js` | Layout for the card graph |
+| `view.js` | The two renderings |
+| `activity.js` | Activity and timing per node |
+| `model.js` | Records and normalisation |
+| `text.js` | Text helpers (titles, previews, byte cuts) |
 
 ## Data and privacy
 

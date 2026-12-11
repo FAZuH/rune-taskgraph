@@ -42,7 +42,7 @@ state. Switching view keeps the selection, the scroll position and the fold stat
 
 A node is **running** while its messages are still arriving, **waiting** while it holds a tool call, **done** when the
 last message is a final answer and **failed** when the turn ended with an error. Nothing is inferred from the text of a
-task.
+task. Each node also shows its token usage and elapsed time, so a stuck subagent is visible at a glance.
 
 ### Follows the session, and the window
 

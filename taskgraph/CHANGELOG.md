@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 - 2026-12-10
+
+- **Evolve reviewers are not subagents.** Sessions marked `metadata.evolve.reviewer` (the Evolve plugin's hidden
+  review forks) are left out of the tree and no longer open the Tasks panel on their own. The mark arrives right
+  after the fork is created, so auto-open reads the session once more before revealing the panel.
+- **Tokens and elapsed time on every node.** Cards and tree rows now show each session's compact token total and
+  duration (previously only inside the detail popover), so a stuck subagent is visible at a glance.
+- **JS only.** The retired Luau tree is removed; the plugin ships the JavaScript modules only.
+
 ## 0.2.0 - 2026-12-03
 
 - **Open a child or a side chat in the Side chat panel.** With the Side chat plugin loaded, a node opens its session

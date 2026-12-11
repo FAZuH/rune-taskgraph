@@ -17,7 +17,7 @@ La jerarquía de subagentes de la sesión en pantalla, en vivo, como árbol o co
 Una sesión que lanza subagentes es un árbol que el transcript no muestra. El plugin lee la sesión enrutada del servidor
 de OpenCode y dibuja ese árbol en un panel **Tasks**:
 
-- **Nodos.** La sesión principal y cada subagente debajo, con el agente, el modelo, la tarea y el tiempo.
+- **Nodos.** La sesión principal y cada subagente debajo, con el agente, el modelo, la tarea, el uso de tokens y el tiempo transcurrido.
 - **Estados.** En marcha, esperando una herramienta, terminado y fallido, tomados de los mensajes y partes de la propia
   sesión.
 - **Dos vistas.** Árbol para la forma del trabajo, tarjetas para el contenido de cada tarea.
@@ -43,7 +43,7 @@ plugin; desactivarlo deja ese store intacto.
 | Build | Qué carga | Notas |
 | --- | --- | --- |
 | Rune dev-1391 y posteriores | `init.js` y los módulos `.js` | El runtime de plugins es JavaScript (Psychoscript, CommonJS) |
-| Rune 1.13 | `init.luau` y los módulos `.luau` | Contrato `1.13`; la misma UI, con un aviso de contrato |
+| Rune 1.13 (Luau) | retirado el 2026-12-08 | el árbol `.luau` se eliminó; solo se distribuye `init.js` |
 
 Windows es la plataforma soportada. Usa solo APIs oficiales del host: `Sessions`, `Models`, el Store y `ui.*`.
 
@@ -76,14 +76,14 @@ sesión marcada como fallida es **fallido**. Nada se deduce del nombre ni del te
 
 | Archivo | Papel |
 | --- | --- |
-| `init.js` / `init.luau` | Mitad de ventana: panel, página, comandos, ajustes, popover |
-| `family.js` / `family.luau` | Lee el árbol de sesiones y sus mensajes |
-| `hierarchy.js` / `hierarchy.luau` | Nodos, orden y estado de plegado |
-| `graph.js` / `graph.luau` | Disposición del grafo de tarjetas |
-| `view.js` / `view.luau` | Las dos vistas |
-| `activity.js` / `activity.luau` | Actividad y tiempos por nodo |
-| `model.js` / `model.luau` | Registros y normalización |
-| `text.js` / `text.luau` | Ayudas de texto (títulos, previews, cortes por bytes) |
+| `init.js` | Mitad de ventana: panel, página, comandos, ajustes, popover |
+| `family.js` | Lee el árbol de sesiones y sus mensajes |
+| `hierarchy.js` | Nodos, orden y estado de plegado |
+| `graph.js` | Disposición del grafo de tarjetas |
+| `view.js` | Las dos vistas |
+| `activity.js` | Actividad y tiempos por nodo |
+| `model.js` | Registros y normalización |
+| `text.js` | Ayudas de texto (títulos, previews, cortes por bytes) |
 
 ## Datos y privacidad
 

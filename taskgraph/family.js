@@ -474,7 +474,9 @@ FamilyModule.new = function (ctx, options) {
   server.OnEvent("session.renamed").Connect(onChange);
   server.OnEvent("session.metadata.updated").Connect((event) => {
     const side = isTable(event.data) ? Model.sideChatOf(event.data) : undefined;
-    if (side && self.infos[side.parent]) {
+    const id = sessionOf(event);
+    if ((side && self.infos[side.parent]) || (id && self.infos[id] && Model.isEvolveReviewer(event.data))) {
+      // A new side chat joins the family; a member marked as an Evolve reviewer leaves it.
       familyDirty = true;
       schedule();
     } else {
