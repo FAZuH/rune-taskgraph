@@ -121,6 +121,32 @@ View.new = function (deps) {
     return T("kind." + node.role);
   }
 
+  /** Total tokens of a node (0 when the server reported none yet). */
+  function tokenTotal(node) {
+    const tokens = node.tokens;
+    if (!tokens) {
+      return 0;
+    }
+    const cache = tokens.cache ?? {};
+    return (tokens.input ?? 0) + (tokens.output ?? 0) + (tokens.reasoning ?? 0) + (cache.read ?? 0) + (cache.write ?? 0);
+  }
+
+  /** Compact node stats for cards and tree rows: "84K Tokens · 4m 12s" (each part only when known). */
+  function nodeStats(node) {
+    const parts = [];
+    const total = tokenTotal(node);
+    if (total > 0) {
+      parts.push(`${Text.tokens(total)} ${T("detail.tokens")}`);
+    }
+    if (node.startedAt > 0) {
+      const elapsed = (node.endedAt ?? system.Now()) - node.startedAt;
+      if (elapsed > 0) {
+        parts.push(Text.duration(elapsed));
+      }
+    }
+    return parts.join(" · ");
+  }
+
   /** The state mark: the host spinner while running, a coloured dot otherwise. */
   function stateMark(cardState, size) {
     if (cardState === "running") {
@@ -279,6 +305,14 @@ View.new = function (deps) {
       top.push(
         ui.row({ w: "full", h: 16 * k, gap: 5 * k, align: "center", clip: true }, [
           ui.text("{1}", { size: fs(9.5), color: "text-weaker", truncate: true, help: node.model }, node.model),
+        ])
+      );
+    }
+    const stats = nodeStats(node);
+    if (stats !== "") {
+      top.push(
+        ui.box({ w: "full", h: 13 * k, clip: true }, [
+          ui.text("{1}", { size: fs(10), lineHeight: 13 * k, color: "text-weak", mono: true, truncate: true, w: "full" }, stats),
         ])
       );
     }
@@ -477,6 +511,24 @@ View.new = function (deps) {
   // ----------------------------------------------------------------------------------------------------------------
   // The plugin's own camera (official host): screen = (bx, by) + k * world.
 
+  // Ported from the retired Luau tree (2026-12-08): keep a margin of the graph
+  // on screen so a drag or zoom can never pan the whole world out of the viewport.
+  const PAN_KEEP = 72;
+
+  function clampCamera(bx, by, k, lw, lh, vw, vh) {
+    const w = lw * k;
+    const h = lh * k;
+    return [Math.min(vw - PAN_KEEP, Math.max(PAN_KEEP - w, bx)), Math.min(vh - PAN_KEEP, Math.max(PAN_KEEP - h, by))];
+  }
+
+  function keepInView(bx, by, k) {
+    const shown = state.shown;
+    if (!shown || shown.lw === undefined) {
+      return [bx, by];
+    }
+    return clampCamera(bx, by, k, shown.lw, shown.lh, shown.w, shown.h);
+  }
+
   /** Freezes the camera where it is drawn, so autofit stops following once the reader moves it. */
   function holdCamera() {
     const shown = state.shown;
@@ -497,8 +549,7 @@ View.new = function (deps) {
     const wx = (px - state.bx) / k;
     const wy = (py - state.by) / k;
     state.k = nextK;
-    state.bx = px - wx * nextK;
-    state.by = py - wy * nextK;
+    [state.bx, state.by] = keepInView(px - wx * nextK, py - wy * nextK, nextK);
     bump();
   }
 
@@ -519,8 +570,7 @@ View.new = function (deps) {
       state.drag = undefined;
       return;
     }
-    state.bx = drag.bx + (event.x - drag.x);
-    state.by = drag.by + (event.y - drag.y);
+    [state.bx, state.by] = keepInView(drag.bx + (event.x - drag.x), drag.by + (event.y - drag.y), state.k);
     bump();
   }
   function onPointerUp() {
@@ -546,6 +596,7 @@ View.new = function (deps) {
       state.bx += dx;
       state.by += dy;
     }
+    [state.bx, state.by] = keepInView(state.bx, state.by, state.k);
     bump();
   }
 
@@ -559,7 +610,7 @@ View.new = function (deps) {
       bx = (viewW - cw) / 2;
       by = Math.max(12, (viewH - ch) / 2);
     }
-    state.shown = { k: k, bx: bx, by: by, w: viewW, h: viewH };
+    state.shown = { k: k, bx: bx, by: by, w: viewW, h: viewH, lw: layout.width, lh: layout.height };
     const scheme = theme.IsDark() ? "d" : "l";
     const children = [];
     // The dot grid is one viewport (plus a cell) wide and slides by the pan modulo a cell, so it never re-rasterizes.
@@ -659,7 +710,7 @@ View.new = function (deps) {
       (row) => "row:" + row.node.id,
       (row) => {
         const n = row.node;
-        return `${n.status}|${n.title}|${n.model}|${n.activity}|${row.depth}|${state.closed[n.id] ? 1 : 0}|${n.id === current ? 1 : 0}|${n.children.length}|${n.prompt !== "" ? 1 : 0}|${i18n.Locale().id}`;
+        return `${n.status}|${n.title}|${n.model}|${n.activity}|${row.depth}|${state.closed[n.id] ? 1 : 0}|${n.id === current ? 1 : 0}|${n.children.length}|${n.prompt !== "" ? 1 : 0}|${i18n.Locale().id}|${nodeStats(n)}`;
       },
       (row) => {
         const node = row.node;
@@ -681,6 +732,14 @@ View.new = function (deps) {
             0,
             ui.box({ shrink: true, minW: 0, maxW: 120, clip: true }, [
               ui.text("{1}", { size: 11, color: "text-weaker", truncate: true, help: node.model }, node.model),
+            ])
+          );
+        }
+        const stats = nodeStats(node);
+        if (stats !== "") {
+          cells.push(
+            ui.box({ shrink: true, minW: 0, maxW: 150, clip: true }, [
+              ui.text("{1}", { size: 11, color: "text-weak", mono: true, truncate: true }, stats),
             ])
           );
         }
@@ -975,13 +1034,9 @@ View.new = function (deps) {
     if (node.model !== "") {
       rows.push(gridRow(T("detail.model"), node.model));
     }
-    const tokens = node.tokens;
-    if (tokens) {
-      const cache = tokens.cache ?? {};
-      const total = (tokens.input ?? 0) + (tokens.output ?? 0) + (tokens.reasoning ?? 0) + (cache.read ?? 0) + (cache.write ?? 0);
-      if (total > 0) {
-        rows.push(gridRow(T("detail.tokens"), Text.tokens(total)));
-      }
+    const total = tokenTotal(node);
+    if (total > 0) {
+      rows.push(gridRow(T("detail.tokens"), Text.tokens(total)));
     }
     if (node.startedAt > 0) {
       const elapsed = (node.endedAt ?? system.Now()) - node.startedAt;

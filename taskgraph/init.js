@@ -26,6 +26,17 @@ module.exports = plugin.defineWindow((ctx) => {
   const dialog = ctx.GetService("Dialog");
   const theme = ctx.GetService("Theme");
   const store = ctx.GetService("Store");
+  const server = ctx.GetService("Server");
+
+  async function isReviewerNow(sessionId) {
+    try {
+      const response = await server.RequestAsync("GET", "/api/session/" + server.EncodeUri(sessionId));
+      const json = response && response.ok ? response.json : undefined;
+      return Model.isEvolveReviewer(isTable(json) && isTable(json.data) ? json.data : json);
+    } catch (e) {
+      return false;
+    }
+  }
 
   function T(key, args) {
     return i18n.T(key, args);
@@ -88,10 +99,20 @@ module.exports = plugin.defineWindow((ctx) => {
     if (title.startsWith("Side chat") || title.startsWith("Chat lateral")) {
       return;
     }
+    if (title.startsWith("Evolve review") || title.startsWith("Revisión de Evolve") || Model.isEvolveReviewer(data)) {
+      return;
+    }
     revealQueued = true;
     task.delay(AUTO_OPEN_DEBOUNCE, () => {
-      revealQueued = false;
-      reveal(parentId);
+      task.spawn(async () => {
+        // Evolve marks its reviewer fork right after creating it (a fork takes no metadata): look again first.
+        if (typeof data.id === "string" && (await isReviewerNow(data.id))) {
+          revealQueued = false;
+          return;
+        }
+        revealQueued = false;
+        reveal(parentId);
+      });
     });
   }
 
